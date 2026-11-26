@@ -18,6 +18,14 @@ const error = ref('')
 const dragging = ref(false)
 let controller, sequence = 0
 const status = computed(() => loading.value ? 'Analisando documento' : completed.value ? 'Análise concluída' : 'Pronto para analisar')
+function downloadPdf(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
 function selectFile(selected) {
   if (!selected) return
   if (selected.type !== 'application/pdf' && !selected.name.toLowerCase().endsWith('.pdf')) { error.value = 'Selecione um arquivo PDF.'; return }
@@ -30,22 +38,19 @@ function toggleWord(id) {
   else updated.add(id)
   selectedIds.value = updated
 }
-async function exportRedacted() {
+async function exportPdf(mode) {
   if (!file.value || !selectedWords.value.length || exporting.value) return
-  exporting.value = true
+  exporting.value = mode
   error.value = ''
   const selectedFile = file.value
   try {
-    const { createRedactedPdf } = await import('@/services/redactPdf')
-    const result = await createRedactedPdf(selectedFile, [...selectedWords.value])
-    const url = URL.createObjectURL(result)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${selectedFile.name.replace(/\.pdf$/i, '')}-ocultado.pdf`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    const selected = [...selectedWords.value]
+    const result = mode === 'redacted'
+      ? await (await import('@/services/redactPdf')).createRedactedPdf(selectedFile, selected)
+      : await (await import('@/services/highlightPdf')).createHighlightedPdf(selectedFile, selected, highlightColor.value, highlightOpacity.value)
+    downloadPdf(result, `${selectedFile.name.replace(/\.pdf$/i, '')}-${mode === 'redacted' ? 'ocultado' : 'marcado'}.pdf`)
   } catch (err) {
-    error.value = err.message || 'Não foi possível gerar o PDF com conteúdo ocultado.'
+    error.value = err.message || 'Não foi possível gerar o PDF.'
   } finally { exporting.value = false }
 }
 function onDrop(event) { dragging.value = false; selectFile(event.dataTransfer.files[0]) }
@@ -79,8 +84,10 @@ onBeforeUnmount(() => { sequence++; controller?.abort() })
           <label for="mark-color">Cor da marcação <input id="mark-color" v-model="highlightColor" type="color" /></label>
           <label for="mark-opacity">Opacidade <span>{{ highlightOpacity }}%</span></label>
           <input id="mark-opacity" v-model.number="highlightOpacity" type="range" min="10" max="100" />
-          <button type="button" class="submit redact-button" :disabled="!selectedWords.length || exporting" @click="exportRedacted"><span>{{ exporting ? 'Gerando PDF...' : 'Ocultar e baixar PDF' }}</span><i class="ri-download-2-line"></i></button>
-          <p>A cópia é criada com as áreas marcadas cobertas em preto. Revise todas as páginas antes de compartilhá-la.</p>
+          <button type="button" class="submit" :disabled="!selectedWords.length || exporting" @click="exportPdf('highlighted')"><span>{{ exporting === 'highlighted' ? 'Gerando PDF...' : 'Baixar PDF marcado' }}</span><i class="ri-download-2-line"></i></button>
+          <p>O PDF marcado mantém o texto original e usa a cor e opacidade escolhidas.</p>
+          <button type="button" class="submit redact-button" :disabled="!selectedWords.length || exporting" @click="exportPdf('redacted')"><span>{{ exporting === 'redacted' ? 'Gerando PDF...' : 'Excluir informações e baixar' }}</span><i class="ri-shield-check-line"></i></button>
+          <p>A cópia com exclusão cobre as áreas marcadas em preto. Revise todas as páginas antes de compartilhá-la.</p>
         </div>
         <div class="analysis-status" aria-live="polite"><span class="status-dot" :class="{ active: loading, done: completed }"></span><div><strong>{{ status }}</strong><p v-if="loading">Isso pode levar alguns instantes.</p><p v-else-if="completed">{{ selectedWords.length }} palavra(s) marcada(s).</p><p v-else>Adicione um PDF e descreva sua busca.</p></div></div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>

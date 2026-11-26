@@ -5,7 +5,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 const props = defineProps({ file: { type: File, default: null }, words: { type: Array, default: () => [] }, selectedIds: { type: Set, default: () => new Set() }, highlightColor: { type: String, default: '#f3cb48' }, highlightOpacity: { type: Number, default: 65 } })
-const emit = defineEmits(['error', 'toggle-word'])
+const emit = defineEmits(['error', 'toggle-word', 'page-count'])
 const canvas = ref(null)
 const pageNumber = ref(1)
 const pageCount = ref(0)
@@ -60,6 +60,7 @@ watch(() => props.file, async (file) => {
     if (current !== version) return
     pdf = loaded
     pageCount.value = pdf.numPages
+    emit('page-count', pdf.numPages)
     await renderPage()
   } catch (error) {
     if (current === version) { rendering.value = false; emit('error', 'Não foi possível abrir o PDF. Verifique se o arquivo é válido e não está protegido por senha.') }

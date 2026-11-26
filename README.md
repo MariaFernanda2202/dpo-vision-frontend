@@ -13,3 +13,7 @@ Durante o desenvolvimento, o Vite encaminha `/api` para o backend local. Para us
 O backend associa os trechos selecionados pelo Gemini às coordenadas do OCR. As marcações aparecem proporcionalmente em cada página e não alteram o PDF original. A qualidade da análise depende do OCR e do Gemini.
 
 O botão no cabeçalho alterna entre os temas claro e escuro. A preferência fica salva no navegador; no primeiro acesso, é usado o tema do sistema.
+
+Após a análise, clique nas palavras reconhecidas para alterar a seleção e use os controles para ajustar cor e opacidade das marcações na tela. Para compartilhar uma cópia com o conteúdo selecionado ocultado, use **Ocultar e baixar PDF**. O aplicativo cria um novo PDF a partir das páginas convertidas em imagens, com as áreas selecionadas cobertas em preto; o texto e as demais camadas do arquivo original não são copiados. A cor e a opacidade escolhidas para a visualização não alteram a cobertura preta da cópia.
+
+Revise cuidadosamente todas as páginas antes de compartilhar: o OCR pode não reconhecer uma palavra ou delimitar toda a área que precisa ser ocultada. A cópia exportada não mantém texto pesquisável, links ou campos interativos.

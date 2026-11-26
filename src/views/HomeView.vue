@@ -10,6 +10,7 @@ const words = ref([])
 const selectedIds = ref(new Set())
 const highlightColor = ref('#f3cb48')
 const highlightOpacity = ref(65)
+const exporting = ref(false)
 const selectedWords = computed(() => words.value.filter((word) => selectedIds.value.has(word.id)))
 const loading = ref(false)
 const completed = ref(false)
@@ -28,6 +29,24 @@ function toggleWord(id) {
   if (updated.has(id)) updated.delete(id)
   else updated.add(id)
   selectedIds.value = updated
+}
+async function exportRedacted() {
+  if (!file.value || !selectedWords.value.length || exporting.value) return
+  exporting.value = true
+  error.value = ''
+  const selectedFile = file.value
+  try {
+    const { createRedactedPdf } = await import('@/services/redactPdf')
+    const result = await createRedactedPdf(selectedFile, [...selectedWords.value])
+    const url = URL.createObjectURL(result)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${selectedFile.name.replace(/\.pdf$/i, '')}-ocultado.pdf`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (err) {
+    error.value = err.message || 'Não foi possível gerar o PDF com conteúdo ocultado.'
+  } finally { exporting.value = false }
 }
 function onDrop(event) { dragging.value = false; selectFile(event.dataTransfer.files[0]) }
 async function submit() {
@@ -60,6 +79,8 @@ onBeforeUnmount(() => { sequence++; controller?.abort() })
           <label for="mark-color">Cor da marcação <input id="mark-color" v-model="highlightColor" type="color" /></label>
           <label for="mark-opacity">Opacidade <span>{{ highlightOpacity }}%</span></label>
           <input id="mark-opacity" v-model.number="highlightOpacity" type="range" min="10" max="100" />
+          <button type="button" class="submit redact-button" :disabled="!selectedWords.length || exporting" @click="exportRedacted"><span>{{ exporting ? 'Gerando PDF...' : 'Ocultar e baixar PDF' }}</span><i class="ri-download-2-line"></i></button>
+          <p>A cópia é criada com as áreas marcadas cobertas em preto. Revise todas as páginas antes de compartilhá-la.</p>
         </div>
         <div class="analysis-status" aria-live="polite"><span class="status-dot" :class="{ active: loading, done: completed }"></span><div><strong>{{ status }}</strong><p v-if="loading">Isso pode levar alguns instantes.</p><p v-else-if="completed">{{ selectedWords.length }} palavra(s) marcada(s).</p><p v-else>Adicione um PDF e descreva sua busca.</p></div></div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>

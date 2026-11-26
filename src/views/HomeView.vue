@@ -15,6 +15,7 @@ const error = ref('')
 const dragging = ref(false)
 const redactionDialog = ref(null)
 const selectedWords = computed(() => active.value?.words.filter((word) => active.value.selectedIds.has(word.id)) || [])
+const hasMarkedDocuments = computed(() => documents.value.some((doc) => doc.completed && doc.words.some((word) => doc.selectedIds.has(word.id))))
 let controller, nextId = 0
 
 function addFiles(files) {
@@ -47,18 +48,39 @@ function downloadPdf(blob, name) {
   link.href = url; link.download = name; link.click()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
-async function exportPdf(mode, pages = []) {
+async function exportPdf(mode) {
   const doc = active.value
   if (!doc || exporting.value) return
-  const selected = doc.words.filter((word) => doc.selectedIds.has(word.id) && (mode !== 'redacted' || pages.includes(word.pagina)))
+  const selected = doc.words.filter((word) => doc.selectedIds.has(word.id))
   if (!selected.length) { error.value = 'Não há palavras marcadas nas páginas selecionadas.'; return }
   exporting.value = mode; error.value = ''
   try {
-    const result = mode === 'redacted'
-      ? await (await import('@/services/redactPdf')).createRedactedPdf(doc.file, selected)
-      : await (await import('@/services/highlightPdf')).createHighlightedPdf(doc.file, selected, doc.color, doc.opacity)
-    downloadPdf(result, `${doc.file.name.replace(/\.pdf$/i, '')}-${mode === 'redacted' ? 'ocultado' : 'marcado'}.pdf`)
+    const result = await (await import('@/services/highlightPdf')).createHighlightedPdf(doc.file, selected, doc.color, doc.opacity)
+    downloadPdf(result, `${doc.file.name.replace(/\.pdf$/i, '')}-marcado.pdf`)
   } catch (err) { error.value = err.message || 'Não foi possível gerar o PDF.' }
+  finally { exporting.value = false }
+}
+async function exportRedacted(selections) {
+  if (exporting.value || !selections.length) return
+  exporting.value = 'redacted'; error.value = ''
+  try {
+    const { createRedactedPdf } = await import('@/services/redactPdf')
+    const results = []
+    for (const selection of selections) {
+      const doc = documents.value.find((item) => item.id === selection.id)
+      if (!doc) throw new Error('Um dos PDFs selecionados não está disponível.')
+      const words = doc.words.filter((word) => doc.selectedIds.has(word.id) && selection.pages.includes(word.pagina))
+      if (!words.length) throw new Error(`Não há palavras marcadas nas páginas escolhidas de ${doc.file.name}.`)
+      results.push({ name: `${doc.file.name.replace(/\.pdf$/i, '')}-ocultado.pdf`, blob: await createRedactedPdf(doc.file, words) })
+    }
+    if (results.length === 1) downloadPdf(results[0].blob, results[0].name)
+    else {
+      const { default: JSZip } = await import('jszip')
+      const zip = new JSZip()
+      for (const [index, result] of results.entries()) zip.file(`${index + 1}-${result.name}`, result.blob)
+      downloadPdf(await zip.generateAsync({ type: 'blob' }), 'pdfs-ocultados.zip')
+    }
+  } catch (err) { error.value = err.message || 'Não foi possível gerar os PDFs com informações ocultadas.' }
   finally { exporting.value = false }
 }
 async function submit() {
@@ -97,7 +119,7 @@ onBeforeUnmount(() => controller?.abort())
           <label for="mark-color">Cor da marcação <input id="mark-color" v-model="active.color" type="color" /></label>
           <label for="mark-opacity">Opacidade <span>{{ active.opacity }}%</span></label><input id="mark-opacity" v-model.number="active.opacity" type="range" min="10" max="100" />
           <button type="button" class="submit" :disabled="!selectedWords.length || !!exporting" @click="exportPdf('highlighted')"><span>{{ exporting === 'highlighted' ? 'Gerando PDF...' : 'Baixar PDF marcado' }}</span><i class="ri-download-2-line"></i></button><p>O PDF marcado mantém o texto original e usa a cor e opacidade escolhidas.</p>
-          <button type="button" class="submit redact-button" :disabled="!selectedWords.length || !!exporting || !active.pageCount" @click="redactionDialog.open()"><span>{{ exporting === 'redacted' ? 'Gerando PDF...' : 'Excluir informações e baixar' }}</span><i class="ri-shield-check-line"></i></button><p>A exclusão é aplicada às palavras marcadas nas páginas escolhidas. Revise o PDF antes de compartilhá-lo.</p>
+          <button type="button" class="submit redact-button" :disabled="!hasMarkedDocuments || !!exporting || loading" @click="redactionDialog.open()"><span>{{ exporting === 'redacted' ? 'Gerando PDF...' : 'Excluir informações e baixar' }}</span><i class="ri-shield-check-line"></i></button><p>A exclusão é aplicada às palavras marcadas nos PDFs e páginas escolhidos. Revise os arquivos antes de compartilhá-los.</p>
         </div>
         <div class="analysis-status" aria-live="polite"><span class="status-dot" :class="{ active: active?.loading, done: active?.completed }"></span><div><strong>{{ active?.loading ? 'Analisando documento' : active?.completed ? 'Análise concluída' : 'Pronto para analisar' }}</strong><p v-if="active?.loading">Isso pode levar alguns instantes.</p><p v-else-if="active?.completed">{{ selectedWords.length }} palavra(s) marcada(s).</p><p v-else>Adicione PDFs e descreva sua busca.</p></div></div>
         <p v-if="error || active?.error" class="error" role="alert">{{ error || active.error }}</p>
@@ -109,6 +131,6 @@ onBeforeUnmount(() => controller?.abort())
       </div>
     </div>
     <p class="footnote"><i class="ri-information-line"></i> As marcações auxiliam a revisão e não alteram o arquivo original.</p>
-    <RedactionDialog v-if="active" ref="redactionDialog" :page-count="active.pageCount" :words="selectedWords" @confirm="exportPdf('redacted', $event)" />
+    <RedactionDialog v-if="active" ref="redactionDialog" :documents="documents" :active-id="active.id" @confirm="exportRedacted" />
   </main>
 </template>

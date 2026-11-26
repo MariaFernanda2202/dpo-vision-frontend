@@ -102,3 +102,8 @@ h1 em { font-weight: normal; color: #557eac; }
 .remove-document { color: #a12e28; }
 .text-button:disabled { opacity: .5; }
 [data-theme='dark'] .remove-document { color: #ffb6a9; }
+.redaction-documents { max-height: 50vh; overflow-y: auto; border: 0; margin: 12px 0; padding: 0; }
+.redaction-document { border-top: 1px solid #d5e0ed; padding: 10px 0; }
+.redaction-document-label { display: flex; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.redaction-document-label strong { font-weight: 700; }
+[data-theme='dark'] .redaction-document { border-color: #4a6b8e; }

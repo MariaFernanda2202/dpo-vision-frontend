@@ -6,6 +6,9 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
+  optimizeDeps: {
+    include: ['pdfjs-dist', 'pdf-lib', 'jszip'],
+  },
   server: {
     proxy: {
       '/api': {

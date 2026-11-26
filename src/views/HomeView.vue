@@ -1,8 +1,10 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PdfViewer from '@/components/PdfViewer.vue'
 import RedactionDialog from '@/components/RedactionDialog.vue'
+import ConversationDrawer from '@/components/ConversationDrawer.vue'
 import { analyzeDocument } from '@/services/documentAnalysis'
+import { listConversations, getConversation, saveConversation, deleteConversation } from '@/services/conversationHistory'
 
 const documents = ref([])
 const activeIndex = ref(0)
@@ -14,9 +16,77 @@ const exporting = ref(false)
 const error = ref('')
 const dragging = ref(false)
 const redactionDialog = ref(null)
+const historyDrawer = ref(null)
+function openHistory() { historyDrawer.value?.open() }
+defineExpose({ openHistory })
+const conversations = ref([])
+const currentConversationId = ref(null)
+const currentQuery = ref('')
+const historyError = ref('')
 const selectedWords = computed(() => active.value?.words.filter((word) => active.value.selectedIds.has(word.id)) || [])
 const hasMarkedDocuments = computed(() => documents.value.some((doc) => doc.completed && doc.words.some((word) => doc.selectedIds.has(word.id))))
 let controller, nextId = 0
+let saveTimer, saveQueue = Promise.resolve()
+
+async function refreshHistory() {
+  try { conversations.value = await listConversations() }
+  catch { historyError.value = 'Não foi possível acessar o histórico neste navegador.' }
+}
+function snapshot() {
+  return { id: currentConversationId.value, query: currentQuery.value, updatedAt: Date.now(), activeIndex: activeIndex.value,
+    documents: documents.value.map((doc) => ({ id: doc.id, file: doc.file, fileName: doc.file.name,
+      words: doc.words.map((word) => ({ ...word, coordenadas: { ...word.coordenadas } })),
+      selectedIds: [...doc.selectedIds], color: doc.color, opacity: doc.opacity, completed: doc.completed, error: doc.error })) }
+}
+function saveCurrent() {
+  clearTimeout(saveTimer)
+  saveTimer = null
+  if (!currentConversationId.value) return saveQueue
+  const record = snapshot()
+  saveQueue = saveQueue.then(async () => {
+    try { await saveConversation(record); historyError.value = ''; await refreshHistory() }
+    catch { historyError.value = 'Não foi possível salvar o histórico. Verifique o espaço disponível no navegador.' }
+  })
+  return saveQueue
+}
+function scheduleSave() {
+  if (!currentConversationId.value || loading.value) return
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(saveCurrent, 400)
+}
+async function flushSave() {
+  if (saveTimer) await saveCurrent()
+  else await saveQueue
+}
+async function openConversation(id) {
+  await flushSave()
+  try {
+    const record = await getConversation(id)
+    if (!record) { await refreshHistory(); return }
+    documents.value = record.documents.map((doc) => ({ ...doc,
+      file: doc.file instanceof File ? doc.file : new File([doc.file], doc.fileName, { type: 'application/pdf' }),
+      selectedIds: new Set(doc.selectedIds), loading: false, pageCount: 0 }))
+    nextId = Math.max(0, ...documents.value.map((doc) => doc.id))
+    activeIndex.value = Math.min(record.activeIndex || 0, Math.max(documents.value.length - 1, 0))
+    currentConversationId.value = record.id; currentQuery.value = record.query; prompt.value = record.query
+    error.value = ''; historyError.value = ''
+  } catch { historyError.value = 'Não foi possível abrir a análise salva.' }
+}
+async function newConversation() {
+  await flushSave()
+  documents.value = []; activeIndex.value = 0; prompt.value = ''; currentConversationId.value = null
+  currentQuery.value = ''; error.value = ''
+}
+async function removeConversation(id) {
+  if (!window.confirm('Excluir esta análise do histórico deste navegador?')) return
+  await flushSave()
+  try {
+    await deleteConversation(id)
+    if (currentConversationId.value === id) { currentConversationId.value = null; currentQuery.value = '' }
+    await refreshHistory()
+  } catch { historyError.value = 'Não foi possível excluir a análise do histórico.' }
+}
+onMounted(refreshHistory)
 
 function addFiles(files) {
   if (loading.value || exporting.value) return
@@ -27,6 +97,7 @@ function addFiles(files) {
   const first = documents.value.length
   documents.value.push(...valid.map((file) => ({ id: ++nextId, file, words: [], selectedIds: new Set(), color: '#f3cb48', opacity: 65, completed: false, loading: false, error: '', pageCount: 0 })))
   activeIndex.value = first
+  scheduleSave()
 }
 function onDrop(event) { dragging.value = false; addFiles(event.dataTransfer.files) }
 function removeActiveFile() {
@@ -34,6 +105,7 @@ function removeActiveFile() {
   documents.value.splice(activeIndex.value, 1)
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, documents.value.length - 1))
   error.value = ''
+  scheduleSave()
 }
 function toggleWord(id) {
   if (!active.value) return
@@ -41,6 +113,7 @@ function toggleWord(id) {
   if (updated.has(id)) updated.delete(id)
   else updated.add(id)
   active.value.selectedIds = updated
+  scheduleSave()
 }
 function downloadPdf(blob, name) {
   const url = URL.createObjectURL(blob)
@@ -85,6 +158,7 @@ async function exportRedacted(selections) {
 }
 async function submit() {
   if (!documents.value.length || !prompt.value.trim() || loading.value) return
+  await flushSave()
   loading.value = true; error.value = ''; controller = new AbortController()
   const query = prompt.value.trim()
   for (const doc of documents.value) { doc.error = ''; doc.words = []; doc.selectedIds = new Set(); doc.completed = false }
@@ -100,13 +174,20 @@ async function submit() {
         doc.error = err.message || 'Não foi possível analisar o documento.'
       } finally { doc.loading = false }
     }
-  } finally { loading.value = false }
+  } finally {
+    loading.value = false
+    if (documents.value.some((doc) => doc.completed)) {
+      currentConversationId.value = crypto.randomUUID(); currentQuery.value = query
+      await saveCurrent()
+    }
+  }
 }
-onBeforeUnmount(() => controller?.abort())
+onBeforeUnmount(() => { controller?.abort(); if (saveTimer) saveCurrent() })
 </script>
 
 <template>
   <main class="workspace">
+    <p v-if="historyError" class="error history-error" role="alert">{{ historyError }}</p>
     <div class="workspace-grid">
       <aside class="control-panel"><div class="panel-heading"><div><span class="eyebrow">NOVA ANÁLISE</span><h2>Comece por aqui</h2></div><span class="step-number">01</span></div>
         <form @submit.prevent="submit"><label class="field-label" for="file">Documentos <span>PDF</span></label><input id="file" ref="input" class="sr-only" type="file" accept="application/pdf,.pdf" multiple :disabled="loading || !!exporting" @change="addFiles($event.target.files); $event.target.value = ''" />
@@ -116,8 +197,8 @@ onBeforeUnmount(() => controller?.abort())
         </form>
         <div v-if="active?.completed" class="mark-controls">
           <h3>Personalizar marcações</h3><p>Clique nas palavras do documento para marcar ou desmarcar.</p>
-          <label for="mark-color">Cor da marcação <input id="mark-color" v-model="active.color" type="color" /></label>
-          <label for="mark-opacity">Opacidade <span>{{ active.opacity }}%</span></label><input id="mark-opacity" v-model.number="active.opacity" type="range" min="10" max="100" />
+          <label for="mark-color">Cor da marcação <input id="mark-color" v-model="active.color" type="color" @input="scheduleSave" /></label>
+          <label for="mark-opacity">Opacidade <span>{{ active.opacity }}%</span></label><input id="mark-opacity" v-model.number="active.opacity" type="range" min="10" max="100" @input="scheduleSave" />
           <button type="button" class="submit" :disabled="!selectedWords.length || !!exporting" @click="exportPdf('highlighted')"><span>{{ exporting === 'highlighted' ? 'Gerando PDF...' : 'Baixar PDF marcado' }}</span><i class="ri-download-2-line"></i></button><p>O PDF marcado mantém o texto original e usa a cor e opacidade escolhidas.</p>
           <button type="button" class="submit redact-button" :disabled="!hasMarkedDocuments || !!exporting || loading" @click="redactionDialog.open()"><span>{{ exporting === 'redacted' ? 'Gerando PDF...' : 'Excluir informações e baixar' }}</span><i class="ri-shield-check-line"></i></button><p>A exclusão é aplicada às palavras marcadas nos PDFs e páginas escolhidos. Revise os arquivos antes de compartilhá-los.</p>
         </div>
@@ -132,5 +213,6 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <p class="footnote"><i class="ri-information-line"></i> As marcações auxiliam a revisão e não alteram o arquivo original.</p>
     <RedactionDialog v-if="active" ref="redactionDialog" :documents="documents" :active-id="active.id" @confirm="exportRedacted" />
+    <ConversationDrawer ref="historyDrawer" :conversations="conversations" :current-id="currentConversationId" :busy="loading || !!exporting" @open="openConversation" @new="newConversation" @delete="removeConversation" />
   </main>
 </template>

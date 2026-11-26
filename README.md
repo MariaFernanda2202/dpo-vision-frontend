@@ -1,38 +1,13 @@
-# .
+# DPOVision frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+Interface para enviar um PDF e uma busca ao backend DPO Vision e visualizar sobre o documento as palavras selecionadas pela análise.
 
-## Recommended IDE Setup
+## Executar localmente
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+1. Inicie o projeto `dpo-vision-backend` em `http://127.0.0.1:8000`, conforme as instruções do backend.
+2. Neste diretório, execute `npm install` e `npm run dev`.
+3. Abra o endereço mostrado pelo Vite, selecione um PDF e informe o que deseja encontrar.
 
-## Recommended Browser Setup
+Durante o desenvolvimento, o Vite encaminha `/api` para o backend local. Para usar outro endereço, defina `VITE_API_URL` antes de iniciar ou compilar o frontend. Nesse caso, o backend precisa permitir a origem do frontend via CORS. Em produção, configure um proxy para `/api` ou defina essa variável na compilação.
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
-npm run dev
-```
-
-### Compile and Minify for Production
-
-```sh
-npm run build
-```
+O backend associa os trechos selecionados pelo Gemini às coordenadas do OCR. As marcações aparecem proporcionalmente em cada página e não alteram o PDF original. A qualidade da análise depende do OCR e do Gemini.

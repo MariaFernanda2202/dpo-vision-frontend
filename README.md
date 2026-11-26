@@ -6,7 +6,7 @@ Interface para enviar um PDF e uma busca ao backend DPO Vision e visualizar sobr
 
 1. Inicie o projeto `dpo-vision-backend` em `http://127.0.0.1:8000`, conforme as instruções do backend.
 2. Neste diretório, execute `npm install` e `npm run dev`.
-3. Abra o endereço mostrado pelo Vite, selecione um PDF e informe o que deseja encontrar.
+3. Abra o endereço mostrado pelo Vite, selecione um ou mais PDFs e informe o que deseja encontrar. A busca é aplicada a todos os arquivos.
 
 Durante o desenvolvimento, o Vite encaminha `/api` para o backend local. Para usar outro endereço, defina `VITE_API_URL` antes de iniciar ou compilar o frontend. Nesse caso, o backend precisa permitir a origem do frontend via CORS. Em produção, configure um proxy para `/api` ou defina essa variável na compilação.
 
@@ -14,6 +14,6 @@ O backend associa os trechos selecionados pelo Gemini às coordenadas do OCR. As
 
 O botão no cabeçalho alterna entre os temas claro e escuro. A preferência fica salva no navegador; no primeiro acesso, é usado o tema do sistema.
 
-Após a análise, as palavras encontradas já ficam selecionadas. Clique nas palavras reconhecidas para alterar a seleção e use os controles para ajustar cor e opacidade. **Baixar PDF marcado** cria uma cópia com essas marcações e mantém o texto original, que continua acessível. Para compartilhar uma cópia com o conteúdo selecionado ocultado, use **Excluir informações e baixar**. O aplicativo cria um novo PDF a partir das páginas convertidas em imagens, com as áreas selecionadas cobertas em preto; o texto e as demais camadas do arquivo original não são copiados. A cor e a opacidade escolhidas para a visualização não alteram a cobertura preta da cópia.
+Após a análise, as palavras encontradas já ficam selecionadas. Use a navegação acima do visualizador para alternar entre PDFs; cada arquivo mantém suas próprias marcações, cor e opacidade. Clique nas palavras reconhecidas para alterar a seleção e use os controles para ajustar cor e opacidade. **Baixar PDF marcado** cria uma cópia do PDF atual com essas marcações e mantém o texto original, que continua acessível. Para compartilhar uma cópia com o conteúdo selecionado ocultado, use **Excluir informações e baixar** e escolha as páginas ou selecione todas. Somente as palavras marcadas nas páginas escolhidas serão ocultadas; as demais páginas permanecem visíveis. O aplicativo cria um novo PDF a partir das páginas convertidas em imagens, com as áreas selecionadas cobertas em preto; o texto e as demais camadas do arquivo original não são copiados. A cor e a opacidade escolhidas para a visualização não alteram a cobertura preta da cópia.
 
 Revise cuidadosamente todas as páginas antes de compartilhar: o OCR pode não reconhecer uma palavra ou delimitar toda a área que precisa ser ocultada. A cópia exportada não mantém texto pesquisável, links ou campos interativos.

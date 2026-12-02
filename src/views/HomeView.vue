@@ -100,13 +100,6 @@ function addFiles(files) {
   scheduleSave()
 }
 function onDrop(event) { dragging.value = false; addFiles(event.dataTransfer.files) }
-function removeActiveFile() {
-  if (!active.value || loading.value || exporting.value) return
-  documents.value.splice(activeIndex.value, 1)
-  activeIndex.value = Math.max(0, Math.min(activeIndex.value, documents.value.length - 1))
-  error.value = ''
-  scheduleSave()
-}
 function toggleWord(id) {
   if (!active.value) return
   const updated = new Set(active.value.selectedIds)
@@ -191,7 +184,7 @@ onBeforeUnmount(() => { controller?.abort(); if (saveTimer) saveCurrent() })
     <div class="workspace-grid">
       <aside class="control-panel"><div class="panel-heading"><div><span class="eyebrow">NOVA ANÁLISE</span><h2>Comece por aqui</h2></div><span class="step-number">01</span></div>
         <form @submit.prevent="submit"><label class="field-label" for="file">Documentos <span>PDF</span></label><input id="file" ref="input" class="sr-only" type="file" accept="application/pdf,.pdf" multiple :disabled="loading || !!exporting" @change="addFiles($event.target.files); $event.target.value = ''" />
-          <div class="upload" :class="{ dragging, selected: active }" @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop"><i :class="active ? 'ri-file-pdf-2-line' : 'ri-upload-cloud-2-line'"></i><template v-if="active"><strong>{{ documents.length }} {{ documents.length === 1 ? 'documento adicionado' : 'documentos adicionados' }}</strong><small>{{ active.file.name }}</small><div class="file-actions"><button type="button" class="text-button" :disabled="loading || !!exporting" @click="input.click()">Adicionar PDFs</button><button type="button" class="text-button remove-document" :disabled="loading || !!exporting" :aria-label="`Remover ${active.file.name}`" @click="removeActiveFile"><i class="ri-delete-bin-line" aria-hidden="true"></i> Remover PDF</button></div></template><template v-else><strong>Selecione seus documentos</strong><small>ou arraste os arquivos até aqui</small><button type="button" class="text-button" @click="input.click()">Escolher PDFs <i class="ri-arrow-right-line"></i></button></template></div>
+          <div class="upload" :class="{ dragging, selected: active }" @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop"><i :class="active ? 'ri-file-pdf-2-line' : 'ri-upload-cloud-2-line'"></i><template v-if="active"><strong>{{ documents.length }} {{ documents.length === 1 ? 'documento adicionado' : 'documentos adicionados' }}</strong><small>{{ active.file.name }}</small><button type="button" class="text-button" :disabled="loading || !!exporting" @click="input.click()">Adicionar PDFs</button></template><template v-else><strong>Selecione seus documentos</strong><small>ou arraste os arquivos até aqui</small><button type="button" class="text-button" @click="input.click()">Escolher PDFs <i class="ri-arrow-right-line"></i></button></template></div>
           <label class="field-label prompt-label" for="prompt">O que deseja encontrar?</label><textarea id="prompt" v-model="prompt" rows="5" placeholder="Ex.: Identifique os trechos sobre tratamento de dados pessoais."></textarea><p class="field-help">A mesma busca será aplicada a todos os PDFs adicionados.</p>
           <button class="submit" type="submit" :disabled="!active || !prompt.trim() || loading || !!exporting"><span>{{ loading ? 'Analisando...' : 'Analisar documentos' }}</span><i :class="loading ? 'ri-loader-4-line spin' : 'ri-arrow-right-up-line'"></i></button>
         </form>

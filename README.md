@@ -1,37 +1,21 @@
-# DPO Vision 
+# DPOVision frontend
 
-## Descrição do Projeto
-O DPO Vision é um módulo avançado de análise de documentos impulsionado por Inteligência Artificial e OCR, projetado para atuar como uma ferramenta interna focada em compliance. O objetivo principal é otimizar as auditorias de conformidade com a LGPD para a DPOnet (https://dponet.com.br), automatizando a leitura, a busca semântica e a marcação visual de termos críticos em contratos e documentos digitalizados, reduzindo drasticamente o tempo de análise manual.
+Interface para enviar um PDF e uma busca ao backend DPO Vision e visualizar sobre o documento as palavras selecionadas pela análise.
 
-## O Problema
-Atualmente, após a emissão de um parecer técnico sobre um contrato por uma pelo DAI, a validação das informações da LGPD exige que o auditor vasculhe o documento inteiro manualmente para encontrar a base daquele parecer ou termos específicos. Esse processo gera um consumo de tempo desnecessário e pouco escalável.
+## Executar localmente
 
-## A Solução
-Uma aplicação web onde o auditor faz o upload de contratos (incluindo PDFs escaneados) e define o contexto a ser filtrado. Através de OCR e busca semântica, o sistema processa o arquivo, localiza os trechos relevantes e retorna o documento visualmente grifado na própria tela, além de disponibilizar o download do PDF final com todas as marcações.
+1. Inicie o projeto `dpo-vision-backend` em `http://127.0.0.1:8000`, conforme as instruções do backend.
+2. Neste diretório, execute `npm install` e `npm run dev`.
+3. Abra o endereço mostrado pelo Vite, selecione um ou mais PDFs e informe o que deseja encontrar. A busca é aplicada a todos os arquivos.
 
-## Principais Recursos
-- **Processamento de OCR Integrado:** Capacidade de extrair textos de PDFs convencionais e arquivos escaneados.
-- **Busca Semântica por Contexto:** Filtro inteligente que entende comandos específicos (ex: "identificar pontos sobre LGPD") utilizando IA, superando buscas simples por palavras-chave.
-- **Visualizador de PDF Interativo:** Interface web ágil e responsiva que renderiza as marcações visuais diretamente na tela do usuário.
-- **Exportação e Integração:** Função dedicada para baixar o documento processado e visualmente destacado.
+Durante o desenvolvimento, o Vite encaminha `/api` para o backend local. Para usar outro endereço, defina `VITE_API_URL` antes de iniciar ou compilar o frontend. Nesse caso, o backend precisa permitir a origem do frontend via CORS. Em produção, configure um proxy para `/api` ou defina essa variável na compilação.
 
-##  Tecnologias e Bibliotecas Utilizadas
+O backend associa os trechos selecionados pelo Gemini às coordenadas do OCR. As marcações aparecem proporcionalmente em cada página e não alteram o PDF original. A qualidade da análise depende do OCR e do Gemini.
 
-### Frontend
+O botão no cabeçalho alterna entre os temas claro e escuro. A preferência fica salva no navegador; no primeiro acesso, é usado o tema do sistema.
 
-- **Vue.js:** Construção da interface em formato Saas, simulando como seria o sistema da DPO.
-- **Tailwind CSS:** Estilização rápida e responsiva, garantindo que o módulo se integre visualmente aos padrões internos.
-- **vue-pdf:** Renderização interativa do contrato e das marcações diretamente no navegador do auditor.
+Em **Conversas anteriores**, é possível reabrir ou excluir análises concluídas e iniciar uma nova análise. Os PDFs, as buscas e as marcações são salvos no armazenamento local do navegador deste dispositivo, sujeitos ao espaço disponível e à limpeza dos dados do navegador. Os arquivos salvos podem ser acessados por outras pessoas que usem o mesmo perfil do navegador.
 
-### Dependências
+Após a análise, as palavras encontradas já ficam selecionadas. Use a navegação acima do visualizador para alternar entre PDFs; cada arquivo mantém suas próprias marcações, cor e opacidade. Clique nas palavras reconhecidas para alterar a seleção e use os controles para ajustar cor e opacidade. **Baixar PDF marcado** cria uma cópia do PDF atual com essas marcações e mantém o texto original, que continua acessível. Para compartilhar cópias com o conteúdo selecionado ocultado, use **Excluir informações e baixar**, escolha os PDFs e selecione as páginas de cada um. Ao escolher vários PDFs, o download é um arquivo ZIP. Somente as palavras marcadas nas páginas escolhidas serão ocultadas; as demais páginas permanecem visíveis. O aplicativo cria novos PDFs a partir das páginas convertidas em imagens, com as áreas selecionadas cobertas em preto; o texto e as demais camadas dos arquivos originais não são copiados. A cor e a opacidade escolhidas para a visualização não alteram a cobertura preta das cópias.
 
-- **Vue.js** Versão 3.5.44
-- **Node** Versão 9.2.0
-
-### Como Rodar
-
-```js
-npm install  
-npm run dev
-```
-
+Revise cuidadosamente todas as páginas antes de compartilhar: o OCR pode não reconhecer uma palavra ou delimitar toda a área que precisa ser ocultada. A cópia exportada não mantém texto pesquisável, links ou campos interativos.
